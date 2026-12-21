@@ -1,0 +1,27 @@
+# Phoenix local Azure (floci-az) — the Azure sibling of the Floci AWS standard.
+# Pin FLOCI_AZ_VERSION in .env. Each agent runs its OWN instance:
+#
+#   docker compose -f docker-compose.az.yml -p phoenix-az-<agent> up -d
+#
+# Host clients reach ARM at http://localhost:4577; in-container clients
+# (the AKS k3s containers floci-az spawns) reach it at http://floci-az:4577.
+services:
+  floci-az:
+    image: floci/floci-az:${FLOCI_AZ_VERSION:?set FLOCI_AZ_VERSION in .env (see .env.example)}
+    hostname: floci-az
+    ports:
+      - "${FLOCI_AZ_PORT:-4577}:4577"
+    environment:
+      FLOCI_AZ_HOSTNAME: floci-az
+      FLOCI_AZ_PORT: "4577"
+      FLOCI_AZ_BASE_URL: "http://localhost:${FLOCI_AZ_PORT:-4577}"
+      FLOCI_AZ_TLS_ENABLED: "${FLOCI_AZ_TLS_ENABLED:-false}"
+      FLOCI_AZ_STORAGE_MODE: "${FLOCI_AZ_STORAGE_MODE:-memory}"
+      FLOCI_AZ_STORAGE_PATH: /app/data
+    volumes:
+      # floci-az spawns real k3s containers for AKS clusters (real mode).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-az-data:/app/data
+
+volumes:
+  floci-az-data:
