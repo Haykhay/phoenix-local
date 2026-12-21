@@ -3,3 +3,7 @@
 *.tfstate.*
 .terraform/
 .DS_Store
+
+# floci-az self-signed cert (fetched at runtime)
+*.crt
+floci-az-ca.pem

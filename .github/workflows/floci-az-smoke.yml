@@ -1,0 +1,68 @@
+name: floci-az-smoke
+
+# Manual, like floci-smoke. The floci-az apply is a LOCAL activity (make up-az /
+# smoke-az); this is an on-demand check that the pinned floci-az image runs the
+# Azure control plane (management group + resource group) via terraform. Runs on
+# Linux, where Go honours SSL_CERT_FILE to trust floci-az's self-signed cert
+# (on a macOS host the keychain is used instead, so run this in CI).
+on:
+  workflow_dispatch:
+    inputs:
+      floci_az_version:
+        description: Override FLOCI_AZ_VERSION (else uses the pin in .env.example)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      ARM_SUBSCRIPTION_ID: "00000000-0000-0000-0000-000000000000"
+      ARM_TENANT_ID: "11111111-1111-1111-1111-111111111111"
+      ARM_CLIENT_ID: "22222222-2222-2222-2222-222222222222"
+      ARM_CLIENT_SECRET: "floci-az-dummy-secret"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start floci-az (TLS on)
+        env:
+          TAG: ${{ inputs.floci_az_version || 'nightly' }}
+        run: |
+          docker run -d --name floci-az -p 4577:4577 \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -e FLOCI_AZ_TLS_ENABLED=true -e FLOCI_AZ_HOSTNAME=localhost \
+            "floci/floci-az:${TAG}"
+
+      - name: Wait for floci-az
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -sk https://localhost:4577/ -o /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "floci-az did not come up" >&2; docker logs floci-az; exit 1
+
+      - name: Trust floci-az's cert
+        run: |
+          echo | openssl s_client -connect localhost:4577 2>/dev/null \
+            | openssl x509 > "${RUNNER_TEMP}/floci-az.crt"
+          test -s "${RUNNER_TEMP}/floci-az.crt"
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Apply the Azure smoke against floci-az
+        working-directory: smoke-az
+        env:
+          SSL_CERT_FILE: ${{ runner.temp }}/floci-az.crt
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve -input=false
+          terraform output
+
+      - name: Teardown
+        if: always()
+        run: docker rm -f floci-az || true

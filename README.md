@@ -49,6 +49,28 @@ Each Phoenix root gates a `floci` variable so the **same** root targets real AWS
 [`providers-floci.tf.example`](providers-floci.tf.example). `make seed` sets
 `TF_VAR_floci=1`.
 
+## Azure — floci-az (the multi-cloud sibling)
+
+As the series goes multi-cloud, the Azure arc gets the same treatment via
+**[floci-az](https://floci.io/floci-az/)** — a local Azure emulator covering the
+control plane the Azure arc needs: **Management Groups, Subscriptions (ARM),
+AKS (k3s or mock), Entra ID, Azure Policy, RBAC, ACR**.
+
+```bash
+make up-az   PROJECT=phoenix-$USER   # start floci-az (TLS on; :4577)
+make smoke-az                        # apply the Azure smoke (management group + resource group)
+make reset-az PROJECT=phoenix-$USER
+```
+
+The `azurerm` provider talks **HTTPS** to floci-az (`metadata_host`), so
+`FLOCI_AZ_TLS_ENABLED=true` is required. Terraform must trust floci-az's
+self-signed cert: on **Linux** set `SSL_CERT_FILE` to the fetched cert (what the
+`floci-az-smoke` CI workflow does); on a **macOS host** Go uses the keychain
+instead of `SSL_CERT_FILE`, so run the live apply in CI (or add the cert to the
+keychain). The `smoke-az/` root `terraform validate`s on any machine. See
+[`providers-floci.tf.example`](providers-floci.tf.example) for the AWS gate and
+`smoke-az/providers.tf` for the Azure (`var.floci_az`) gate.
+
 ## Make targets
 
 | Target | What |
