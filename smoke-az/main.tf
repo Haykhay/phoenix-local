@@ -4,8 +4,16 @@
 # Resource Group (the basic ARM write path). Applied against floci-az; proves
 # the emulator + the provider gate work before wiring the real Azure roots.
 
+# The tenant root management group (real Azure pre-creates it; floci-az doesn't,
+# so the smoke seeds it, then parents the hierarchy under it explicitly).
+resource "azurerm_management_group" "root" {
+  name         = var.tenant_id
+  display_name = "Tenant Root Group"
+}
+
 resource "azurerm_management_group" "platform" {
-  display_name = "phoenix-platform"
+  display_name               = "phoenix-platform"
+  parent_management_group_id = azurerm_management_group.root.id
 }
 
 resource "azurerm_management_group" "workloads" {
