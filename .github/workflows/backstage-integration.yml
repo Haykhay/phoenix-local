@@ -1,0 +1,63 @@
+name: backstage-integration
+
+# T-A: verify Backstage end-to-end against Floci. Checks out all the Phoenix
+# repos, stands up Floci, seeds Layer 0 + a registry item, builds and runs
+# Backstage (via its Dockerfile), then asserts the catalog templates, the
+# aws-account entity projected from the Floci registry, and the orchestrator
+# API. Manual + PR, since it's heavy (Backstage image build).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout phoenix-local
+        uses: actions/checkout@v4
+        with:
+          path: phoenix-local
+
+      - name: Checkout phoenix-backstage
+        uses: actions/checkout@v4
+        with:
+          repository: Haykhay/phoenix-backstage
+          path: backstage
+
+      - name: Checkout phoenix-aws
+        uses: actions/checkout@v4
+        with:
+          repository: Haykhay/phoenix-aws
+          path: AWS
+
+      - name: Checkout phoenix-aws-org
+        uses: actions/checkout@v4
+        with:
+          repository: Haykhay/phoenix-aws-org
+          path: AWS-organization
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Install actionlint
+        run: |
+          curl -fsSL -o download-actionlint.bash \
+            https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash
+          bash download-actionlint.bash
+          sudo mv actionlint /usr/local/bin/
+          rm -f download-actionlint.bash
+
+      - name: Run the Backstage + Floci integration
+        env:
+          PHOENIX_LOCAL_DIR: ${{ github.workspace }}/phoenix-local
+          PHOENIX_BACKSTAGE_DIR: ${{ github.workspace }}/backstage
+          PHOENIX_AWS_DIR: ${{ github.workspace }}/AWS
+          PHOENIX_AWS_ORG_DIR: ${{ github.workspace }}/AWS-organization
+        run: |
+          chmod +x phoenix-local/scripts/verify-backstage-integration.sh
+          phoenix-local/scripts/verify-backstage-integration.sh
