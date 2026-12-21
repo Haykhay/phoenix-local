@@ -6,8 +6,6 @@ name: floci-az-smoke
 # Linux, where Go honours SSL_CERT_FILE to trust floci-az's self-signed cert
 # (on a macOS host the keychain is used instead, so run this in CI).
 on:
-  push:
-    branches: [feat/floci-az-standard]   # temporary: prove it on this branch, then make manual-only
   workflow_dispatch:
     inputs:
       floci_az_version:
