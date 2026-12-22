@@ -20,17 +20,31 @@ export async function verifyBackstage(baseUrl) {
     url.searchParams.set('filter', filter);
     return json(url, { headers });
   };
-  const templates = await entities('kind=Template');
-  const templateNames = new Set(templates.map(entity => entity.metadata?.name));
-  for (const name of ['phoenix-environment', 'phoenix-workload', 'phoenix-new-group']) {
-    if (!templateNames.has(name)) throw new Error(`catalog template missing: ${name}`);
-  }
 
-  const accounts = await entities('kind=Resource,spec.type=aws-account');
-  const account = accounts.find(entity => entity.metadata?.name === 'research-aws-account');
-  if (account?.metadata?.annotations?.['phoenix/account-id'] !== '111111111111') {
-    throw new Error('Floci registry account was not projected into the catalog');
+  // File-location entities (templates) are ingested by the catalog's async
+  // processing loop, which lags readiness — so poll for them rather than
+  // asserting once. (The aws-account below is from an entity provider and is
+  // applied immediately, but we poll it too for safety.)
+  const required = ['phoenix-environment', 'phoenix-workload', 'phoenix-new-group'];
+  const deadline = Date.now() + 90_000;
+  let templates = [];
+  let account;
+  for (;;) {
+    templates = await entities('kind=Template');
+    const names = new Set(templates.map(entity => entity.metadata?.name));
+    const missing = required.filter(name => !names.has(name));
+    const accounts = await entities('kind=Resource,spec.type=aws-account');
+    account = accounts.find(entity => entity.metadata?.name === 'research-aws-account');
+    const accountReady =
+      account?.metadata?.annotations?.['phoenix/account-id'] === '111111111111';
+    if (missing.length === 0 && accountReady) break;
+    if (Date.now() > deadline) {
+      if (missing.length) throw new Error(`catalog template missing: ${missing.join(', ')}`);
+      throw new Error('Floci registry account was not projected into the catalog');
+    }
+    await new Promise(resolve => setTimeout(resolve, 2000));
   }
+  const accounts = await entities('kind=Resource,spec.type=aws-account');
 
   const requests = await json(`${baseUrl}/api/orchestrator/requests`, { headers });
   if (!Array.isArray(requests)) throw new Error('orchestrator requests response is not an array');
