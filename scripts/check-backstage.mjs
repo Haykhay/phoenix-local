@@ -26,7 +26,9 @@ export async function verifyBackstage(baseUrl) {
   // asserting once. (The aws-account below is from an entity provider and is
   // applied immediately, but we poll it too for safety.)
   const required = ['phoenix-environment', 'phoenix-workload', 'phoenix-new-group'];
-  const deadline = Date.now() + 90_000;
+  // The account is projected by the entity provider's first scheduled scan,
+  // which can land a couple of minutes after readiness — give it room.
+  const deadline = Date.now() + 240_000;
   let templates = [];
   let account;
   for (;;) {
