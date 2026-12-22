@@ -32,12 +32,17 @@ find_lz_repo() {
   return 1
 }
 
-lz_repo="$(find_lz_repo)" || {
-  echo "error: can't find the Layer 0 repo (expected a landing-zone/ dir)." >&2
-  echo "       clone it as a sibling:  git clone https://github.com/Haykhay/phoenix-aws-org.git" >&2
-  echo "       or set LZ_REPO=/path/to/phoenix-aws-org" >&2
-  exit 1
-}
+# Only resolve the Layer 0 repo if the roots weren't given explicitly (the
+# integration harness sets LANDING_ZONE_DIR/REGISTRY_DIR to scratch copies).
+if [[ -z "${LANDING_ZONE_DIR:-}" || -z "${REGISTRY_DIR:-}" ]]; then
+  lz_repo="$(find_lz_repo)" || {
+    echo "error: can't find the Layer 0 repo (expected a landing-zone/ dir)." >&2
+    echo "       clone it as a sibling:  git clone https://github.com/Haykhay/phoenix-aws-org.git" >&2
+    echo "       or set LZ_REPO=/path/to/phoenix-aws-org (or LANDING_ZONE_DIR + REGISTRY_DIR)" >&2
+    exit 1
+  }
+  echo "Layer 0 repo: $lz_repo"
+fi
 
 : "${LANDING_ZONE_DIR:=$lz_repo/landing-zone}"
 : "${REGISTRY_DIR:=$lz_repo/registry}"
@@ -56,7 +61,6 @@ apply() {
   terraform -chdir="$dir" apply -auto-approve -input=false -var floci=true
 }
 
-echo "Layer 0 repo: $lz_repo"
 apply "$LANDING_ZONE_DIR"
 apply "$REGISTRY_DIR"
 echo "seeded Layer 0 into Floci at $AWS_ENDPOINT_URL"

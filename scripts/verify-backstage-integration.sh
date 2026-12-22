@@ -34,8 +34,10 @@ backstage_created=0
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then
-    docker compose -p "$backstage_project" -f "$backstage_repo/docker-compose.yaml" logs --no-color backstage 2>/dev/null | tail -n 100 || true
-    docker compose --env-file "$local_repo/.env.example" -p "$local_project" -f "$local_repo/docker-compose.yml" logs --no-color floci 2>/dev/null | tail -n 100 || true
+    echo "===== backstage logs (startup → readiness) ====="
+    docker compose -p "$backstage_project" -f "$backstage_repo/docker-compose.yaml" logs --no-color backstage 2>/dev/null | grep -v readiness | tail -n "${LOG_TAIL:-400}" || true
+    echo "===== floci logs ====="
+    docker compose --env-file "$local_repo/.env.example" -p "$local_project" -f "$local_repo/docker-compose.yml" logs --no-color floci 2>/dev/null | tail -n 60 || true
   fi
   if [ "$keep_stack" != 1 ]; then
     if [ "$backstage_created" = 1 ]; then docker compose -p "$backstage_project" -f "$backstage_repo/docker-compose.yaml" down -v >/dev/null 2>&1 || true; fi
